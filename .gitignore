@@ -1,0 +1,36 @@
+# 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+# Secrets & local config (contains API keys)
+config.yaml
+config/config.yaml
+
+# Private developer docs — local only, never tracked (design notes, credentials, internal planning)
+developer_docs/
+
+# Session lock (advisory; auto-created under data/, but ignore stray copies)
+.session.lock
+
+# Promotion audit log (durable record lives in the annotated archive tags)
+promotions.log
+
+# Data cache (fundamentals, universe, qualified set, state)
+# NOTE: root-anchored so it ignores the top-level cache ONLY, not the src/data/ package.
+/data/
+*.json
+!tests/**/*.json
+
+# Dashboard reports (equity/orders/metrics logs + generated HTML)
+/reports/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# Tooling
+.pytest_cache/
+.mypy_cache/
+.idea/
+.vscode/

@@ -1,0 +1,19 @@
+# free signals: https://194-242-56-10.sslip.io/m/gh
+# Core data / numerics
+pandas>=2.1
+numpy>=1.26
+
+# Market + fundamental data
+yfinance>=0.2.40
+
+# Broker execution (Alpaca paper trading) — official SDK
+alpaca-py>=0.21
+
+# Config + utilities
+PyYAML>=6.0
+requests>=2.31
+lxml>=5.0            # used by pandas.read_html for the S&P 500 list
+pytz>=2024.1
+
+# Dev / tests
+pytest>=8.0

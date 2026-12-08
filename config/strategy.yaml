@@ -1,0 +1,61 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+# strategy.yaml — the TRADING ALGORITHM: sizing + portfolio guards, entries, and their exits.
+# (config.yaml holds infrastructure only: broker / data / screen / universe / schedule / reports.)
+#
+#   * sizing       — position sizing mode + the portfolio guards (max positions / exposure / daily loss).
+#   * common_exit  — baseline stop loss applied to EVERY position.
+#   * each entry   — its own exit(s) run on top of the common stop; earliest trigger wins.
+#                    `exit: null` => that entry's positions use only the common stop.
+#   * SWITCHES: every entry and every exit carries an `enabled: true/false` toggle — flip it to turn
+#              that entry/exit on or off without deleting the block (its params are kept for later).
+# Exit kinds: hard_stop, take_profit, soft_exit, vwap_cross, peak_rollover, intraday_gain.
+
+sizing:
+  mode: rank_proportional    # rank_proportional | even_slots | cash_fraction
+  cash_fraction: 0.40        # fraction of leftover cash per signal (cash_fraction mode / rank fallback)
+  cash_reserve_pct: 0.10     # (even_slots) fraction of equity always kept in cash
+  max_positions: null        # null = no cap (adaptive; bounded by available cash). Set an int to cap.
+  max_exposure: 1.0          # max gross exposure (1.0 = no leverage)
+  daily_loss_limit: 0.03     # halt NEW entries if equity is down > this on the day (0.03 = 3%)
+
+common_exit:
+  hard_stop:
+    description: "Baseline stop loss — exit if price falls to pct*entry (0.90 = -10% below entry)."
+    enabled: true              # baseline safety stop; false leaves positions with no common floor
+    pct: 0.90
+
+entries:
+  gap_and_go:
+    description: "Buy a >gap_min overnight gap once price reclaims session VWAP."
+    enabled: true              # master switch for this entry (false = it never fires)
+    params:
+      gap_min: 0.03
+      vwap_mode: cross_above     # cross_above (reclaim) | breakout | above
+      window_min: 60             # "first hour" window length, minutes (a display metric)
+    exit:                        # each exit has its own on/off switch; earliest trigger wins
+      intraday_gain:
+        description: "Entry-day only: exit at +15% if price reaches 1.15*entry the same day it was bought."
+        enabled: true
+        pct: 0.15
+      take_profit:
+        description: "Sell once price is +40% above entry."
+        enabled: true
+        pct: 0.40
+      soft_exit:
+        description: "Patience — exit if no new high appears within `days` trading days."
+        enabled: false
+        keep: 0.50
+        days: 21
+      vwap_cross:
+        description: "Sell on a cross back below session VWAP (proximity_pct widens it to a band above VWAP)."
+        enabled: false
+        proximity_pct: 0.0
+      peak_rollover:
+        description: "Trend exit — after a strong push, sell once upward momentum rolls over AND price pulls back ~1 ATR off its peak; also bails if price breaks floor_atr*ATR below VWAP."
+        enabled: false
+        slope_up: 0.25           # normalized slope that must be reached to 'arm' the exit (a strong push)
+        slope_down: 0.0          # once armed, exit when the slope decays to <= this (momentum rolled over)
+        pullback_atr: 1.0        # ...and price has fallen this many ATRs from its running peak (confirm)
+        floor_atr: 1.5           # immediate exit if price is this many ATRs below VWAP (a real breakdown)
+        atr_period: 14
+        smooth_bars: 3           # EMA span used to measure the slope

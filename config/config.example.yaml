@@ -1,0 +1,86 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+# ===========================================================================
+# Trend-Join-Long trading system — INFRASTRUCTURE config
+# ---------------------------------------------------------------------------
+# Copy this file to `config.yaml` and fill in your Alpaca keys. `config.yaml`
+# is gitignored, so your keys stay private.
+#
+# This file holds INFRASTRUCTURE only — broker, data feed, screen, universe,
+# schedule, reporting. The TRADING ALGORITHM (entries, exits, sizing, and the
+# portfolio guards) lives in strategy.yaml (see strategy.example.yaml).
+# ===========================================================================
+
+# The trading algorithm file (required). Copy strategy.example.yaml -> strategy.yaml.
+strategy_file: strategy.yaml
+
+# --- Stage 1: fundamental quality screen -----------------------------------
+roce:
+  min: 0.08                # 3-yr AVERAGE ROCE bar for companies with >= `years` of history
+  years: 3                 # number of fiscal years to average
+  short_history_min: 0.20  # stricter bar for companies too new for `years` of ROCE
+  floor: null              # reject if ANY single year < this (null = off; average-only)
+  reject_declining: false  # reject names whose ROCE falls sharply (off by default)
+  cache_days: 365          # reuse saved fundamentals this long before re-fetching (3-yr ROCE
+                           # only changes yearly); if a refresh is blocked, the saved file is kept
+
+screen:
+  market_cap_min: 1000000000   # 1e9 = $1B minimum market cap
+  top_n: null                  # keep ALL ROCE passers, ranked by ROCE/market cap (set N to cap)
+  workers: 4                   # concurrent fundamentals fetches (1-32; lower = less yfinance throttling)
+  hourly_volume_min: 500000    # require avg hourly volume >= this over the last N days
+  hourly_volume_days: 3        # lookback (trading days) for the hourly-volume average
+
+# --- Execution -------------------------------------------------------------
+# Paper vs. real cash is ONE switch: `paper`. Same code either way — only the flag changes.
+#   paper: true  -> Alpaca paper account (fake money)
+#   paper: false -> Alpaca LIVE account  (REAL money) + a loud startup banner
+# The flag alone decides the endpoint; a base_url pinned to a standard URL is ignored (no silent override).
+execution:
+  broker: simulated        # simulated | alpaca
+  paper: true              # THE switch — keep true unless you REALLY mean real cash
+  starting_equity: 100000  # simulated-broker starting cash (ignored for alpaca)
+
+  # Clean one-switch layout — keep BOTH key sets; `paper` picks which. Flip the flag, nothing else:
+  alpaca:
+    paper:
+      key: "YOUR_PAPER_KEY_ID"       # paper keys start with PK…
+      secret: "YOUR_PAPER_SECRET"
+    live:
+      key: "YOUR_LIVE_KEY_ID"        # live keys start with AK…
+      secret: "YOUR_LIVE_SECRET"
+    # base_url: "https://…"          # optional — ONLY for a custom/mock endpoint; normally omit
+
+  # Legacy flat layout still works (one key set, used for whichever mode is active):
+  #   key: "YOUR_ALPACA_API_KEY_ID"
+  #   secret: "YOUR_ALPACA_API_SECRET"
+
+# --- Market data -----------------------------------------------------------
+data:
+  provider: yfinance       # yfinance (delayed, free) | alpaca (real-time + premarket)
+  cache_dir: data          # per-worktree writable: derived artifacts (qualified pool, sim account)
+  bar_minutes: 5           # intraday bar size the strategy trades on (1 or 5)
+  # history_dir: ~/trading-data   # OPTIONAL shared, READ-ONLY raw store (bars/fundamentals/volume/
+  #                               # universe) that every worktree reads and only `ingest` writes.
+  #                               # Unset = legacy mode (raw data under cache_dir; runs write it).
+
+# --- Universe --------------------------------------------------------------
+universe:
+  source: marketcap        # marketcap (all US co's > screen.market_cap_min) | sp500 | list
+  list: [AAPL, MSFT, NVDA, GOOGL, AMZN]   # used only when source: list
+  max_symbols: null        # cap universe size for quick tests (null = no cap)
+  tradable_only: true      # intersect with Alpaca-tradable names (needs keys; skipped if none)
+
+# --- Scheduling / engine ---------------------------------------------------
+schedule:
+  screen_cadence_days: 7   # re-run the (slow) fundamental screen every N days
+  rescreen_cadence_days: 182  # live-test reshuffle cadence (calendar days, ~6mo): how often the code-live
+                              # test rebuilds the qualified pool. ROCE is quarterly, so keep this long to
+                              # avoid universe churn (182=6mo, 365=yearly, 91=quarterly)
+  poll_seconds: 60         # how often the live loop polls intraday data
+  timezone: America/New_York
+
+# --- Reporting / dashboard -------------------------------------------------
+reports:
+  dir: reports             # where the SQLite store (trader.db / live.db) + dashboard are written
+  dashboard_port: 8787     # localhost port for `dashboard --serve`
+  refresh_seconds: 5       # dashboard auto-refresh interval (seconds)
